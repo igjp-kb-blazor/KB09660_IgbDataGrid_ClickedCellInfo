@@ -1,0 +1,122 @@
+﻿@page "/"
+
+<PageTitle>Index</PageTitle>
+
+@using System.Collections.ObjectModel
+@inject PeopleDataSerivce PeopleDS
+
+@if(People == null){
+    <p><em>Loading...</em></p>
+}
+else{
+    <div class="my-wrapper">
+        <IgbDataGrid Width="100%" Height="250px" DataSource="@People" AutoGenerateColumns="false"
+                 PrimaryKey="@PrimaryKeys"
+                 EditMode="EditModeType.None"
+                 SelectionMode="GridSelectionMode.SingleCell"
+                 CellClicked="OnCellClicked">
+            <IgbNumericColumn Name="ID" Field="ID" HeaderText="ID"></IgbNumericColumn>
+            <IgbTextColumn Name="FamilyName" Field="FamilyName" HeaderText="姓"></IgbTextColumn>
+            <IgbTextColumn Name="GivenName" Field="GivenName" HeaderText="名"></IgbTextColumn>
+            <IgbTextColumn Name="Prefecture" Field="Prefecture" HeaderText="県"></IgbTextColumn>
+            <IgbTextColumn Name="City" Field="City" HeaderText="市"></IgbTextColumn>
+        </IgbDataGrid>
+    </div>
+}
+
+@if(SelectedColumnKey != null || SelectedField != null || SelectedValue != null){
+    <div>
+        <b>クリックされたセルの情報</b>
+        <table class="table my-wrapper">
+            <tbody>
+                @if (SelectedColumnKey != null)
+                {
+                    <tr>
+                        <td>列名（Name）</td>
+                        <td>@SelectedColumnKey</td>
+                    </tr>
+                }
+                @if (SelectedField != null)
+                {
+                    <tr>
+                        <td>データソースの列名（Field）</td>
+                        <td>@SelectedField</td>
+                    </tr>
+                }
+                @if (SelectedValue != null)
+                {
+                    <tr>
+                        <td>セルの値</td>
+                        <td>@SelectedValue</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@if(SelectedDataItem != null){
+    <div>
+        <b>クリックされたセルの行のデータ</b>
+        <table class="table my-wrapper">
+            <tbody>
+                <tr>
+                    <td>ID</td>
+                    <td>@SelectedDataItem.ID</td>
+                </tr>
+                <tr>
+                    <td>姓</td>
+                    <td>@SelectedDataItem.FamilyName</td>
+                </tr>
+                <tr>
+                    <td>名</td>
+                    <td>@SelectedDataItem.GivenName</td>
+                </tr>
+                <tr>
+                    <td>県</td>
+                    <td>@SelectedDataItem.Prefecture</td>
+                </tr>
+                <tr>
+                    <td>市</td>
+                    <td>@SelectedDataItem.City</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private ObservableCollection<Person>? People = null;
+    private string[] PrimaryKeys = { "ID" };
+    private String? SelectedColumnKey = null;
+    private String? SelectedField = null;
+    private object? SelectedValue = null;
+    private Person? SelectedDataItem = null;
+
+    protected override async Task OnInitializedAsync()
+    {
+        People = await PeopleDS.GetPeopleAsync();
+    }
+
+    private void OnCellClicked(IgbGridCellEventArgs args)
+    {
+        if (!args.IsDoubleClick)
+        {
+            // 現在選択されているセルを取得する
+            if (args.Grid.SelectedCells.Count != 1) return;
+            IgbCellKey selectedCell = args.Grid.SelectedCells[0];
+
+            // IgbColumn側の列名とデータソース側の列名を取得する
+            SelectedColumnKey = selectedCell.ResolvedColumn.Name;    // IgbColumn側の列名（＝"Name"プロパティの値）
+            SelectedField = selectedCell.ResolvedColumn.Field;   // データソース側の列名（＝"Field"プロパティの値）
+
+            // バインドされているデータソース側のデータを取得する。
+            SelectedDataItem = (Person)(selectedCell.RowItem);
+
+            // データソース側のデータから情報からIDとクリックしたセルの値を取得する。
+            SelectedValue = SelectedDataItem.GetType().GetProperties().FirstOrDefault(prop => prop.Name == SelectedField)?.GetValue(SelectedDataItem);
+
+            StateHasChanged();
+        }
+    }
+}
